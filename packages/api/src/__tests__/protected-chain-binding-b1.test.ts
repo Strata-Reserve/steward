@@ -30,6 +30,8 @@ const AGENT = "rehearsal-minter";
 const FACTORY = "0x00000000000000000000000000000000000f0002";
 const TOKEN = "0x0000000000000000000000000000000000700003";
 const SAFE = "0x3Ea77cDf3eC33603bF4135bb1a36712B5e21d721";
+// STRATA-1737: the Safe is pinned per chain; 84532 manifests carry the 84532 Safe.
+const SAFE_84532 = "0xa68805aC2B778a1037337f059Bd0246137B16Da5";
 const RECIPIENT = "0x00000000000000000000000000000000000000ab";
 const OWNER_USER = crypto.randomUUID();
 
@@ -92,7 +94,7 @@ function baseManifest(chainId: unknown) {
     agentId: AGENT,
     signerAddress: `0x${"a".repeat(40)}`,
     chainId,
-    safeAdmin: SAFE,
+    safeAdmin: chainId === 84532 ? SAFE_84532 : SAFE,
     factories: [FACTORY],
     verifiedTokens: [{ address: TOKEN, provenance: "0xdeploytx:sepolia:verified" }],
     approvers: [OWNER_USER],
