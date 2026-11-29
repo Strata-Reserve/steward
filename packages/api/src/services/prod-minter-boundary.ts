@@ -116,11 +116,12 @@ export const PROTECTED_MINTER_ALLOWED_CHAIN_IDS: readonly ProtectedMinterChainId
  * tsc reject an allowed chain without an entry; the runtime lookup still
  * fails closed (see protectedMinterSafeAdminFor).
  */
-export const PROTECTED_MINTER_SAFE_ADMIN_BY_CHAIN: Readonly<Record<ProtectedMinterChainId, string>> =
-  Object.freeze({
-    [PROTECTED_MINTER_CHAIN_ID]: "0x3Ea77cDf3eC33603bF4135bb1a36712B5e21d721",
-    [PROTECTED_MINTER_REHEARSAL_CHAIN_ID]: "0xa68805aC2B778a1037337f059Bd0246137B16Da5",
-  });
+export const PROTECTED_MINTER_SAFE_ADMIN_BY_CHAIN: Readonly<
+  Record<ProtectedMinterChainId, string>
+> = Object.freeze({
+  [PROTECTED_MINTER_CHAIN_ID]: "0x3Ea77cDf3eC33603bF4135bb1a36712B5e21d721",
+  [PROTECTED_MINTER_REHEARSAL_CHAIN_ID]: "0xa68805aC2B778a1037337f059Bd0246137B16Da5",
+});
 
 /**
  * The fixed Safe for `chainId`, or null when the chain has no pinned Safe.
