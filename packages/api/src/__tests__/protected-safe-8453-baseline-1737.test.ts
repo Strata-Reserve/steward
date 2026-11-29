@@ -63,4 +63,29 @@ describe("STRATA-1737 8453 baseline (captured at 656e0a6a)", () => {
     // safeAdmin == signer: at 656e0a6a the fixed-Safe check fires first.
     expect(errorOf({ ...m, safeAdmin: m.signerAddress })).toBe(BASELINE_WRONG_SAFE);
   });
+
+  it("8453 malformed safeAdmin (null/undefined/number) throws exactly what 656e0a6a throws", () => {
+    const m = manifestFromEnv({ ...BASE_ENV } as NodeJS.ProcessEnv)!;
+    // Captured at 656e0a6a under Bun 1.3.13 (class + message).
+    const cases: Array<[unknown, string]> = [
+      [null, "null is not an object (evaluating 'a.toLowerCase')"],
+      [undefined, "undefined is not an object (evaluating 'a.toLowerCase')"],
+      [0, "a.toLowerCase is not a function. (In 'a.toLowerCase()', 'a.toLowerCase' is undefined)"],
+      [
+        8453,
+        "a.toLowerCase is not a function. (In 'a.toLowerCase()', 'a.toLowerCase' is undefined)",
+      ],
+    ];
+    for (const [safeAdmin, message] of cases) {
+      let thrown: unknown;
+      try {
+        validateManifest({ ...m, safeAdmin } as unknown as ProtectedMinterManifest);
+      } catch (e) {
+        thrown = e;
+      }
+      expect(thrown).toBeInstanceOf(TypeError);
+      expect((thrown as Error).constructor.name).toBe("TypeError");
+      expect((thrown as Error).message).toBe(message);
+    }
+  });
 });

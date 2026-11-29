@@ -217,7 +217,7 @@ export function validateManifest(m: ProtectedMinterManifest): void {
   const fixedSafe = protectedMinterSafeAdminFor(m.chainId);
   if (fixedSafe === null)
     throw new Error(`protected minter: no fixed Safe for chainId ${m.chainId}`);
-  if (typeof m.safeAdmin !== "string" || lower(m.safeAdmin) !== lower(fixedSafe))
+  if (lower(m.safeAdmin) !== lower(fixedSafe))
     throw new Error("protected minter: safeAdmin is not the fixed Safe");
   if (lower(m.safeAdmin) === lower(m.signerAddress))
     throw new Error("protected minter: safeAdmin must differ from signer");

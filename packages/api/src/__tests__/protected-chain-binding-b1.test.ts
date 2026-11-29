@@ -313,6 +313,16 @@ describe("B1 unit: one manifest, exactly one chain", () => {
     );
   });
 
+  it("manifest digest binds chainId on its own (same fixture, only chainId changed)", () => {
+    // Pure digest check: nothing is validated or installed. Everything except
+    // chainId (including safeAdmin) is identical, so this fails if the hash
+    // ever stops covering chainId.
+    const a = { ...baseManifest(8453) };
+    const b = { ...a, chainId: 84532 };
+    expect(b.safeAdmin).toBe(a.safeAdmin);
+    expect(boundary.computeManifestDigest(a)).not.toBe(boundary.computeManifestDigest(b));
+  });
+
   it("installProtectedMinterManifest refuses a no-chain / two-chain manifest and leaves the installed one intact", () => {
     const before = boundary.getProtectedMinterManifestDigest();
     expect(() => boundary.installProtectedMinterManifest(baseManifest(undefined))).toThrow();
