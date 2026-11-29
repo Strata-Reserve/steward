@@ -48,7 +48,10 @@
  *                                       malformed manifest and refuses startup.
  *                                       Part of the manifest digest, so any
  *                                       change invalidates pending reviews.
- *   (Safe admin is fixed in code: 0x3Ea77cDf3eC33603bF4135bb1a36712B5e21d721)
+ *   (Safe admin is fixed in code, per chain; see PROTECTED_MINTER_SAFE_ADMIN_BY_CHAIN:
+ *      8453  -> 0x3Ea77cDf3eC33603bF4135bb1a36712B5e21d721
+ *      84532 -> 0xa68805aC2B778a1037337f059Bd0246137B16Da5
+ *    It is not env-configurable; changing it is a Steward release.)
  *
  * If any of these is set, all of the required ones must be valid or startup
  * fails. There is no "protected but unconfigured" posture.
@@ -94,8 +97,6 @@ import {
 
 // ─── Fixed constants ─────────────────────────────────────────────────────────
 
-/** 2-of-3 Safe that holds DEFAULT_ADMIN_ROLE on every deal token. Fixed. */
-export const PROTECTED_MINTER_SAFE_ADMIN = "0x3Ea77cDf3eC33603bF4135bb1a36712B5e21d721";
 /** Production chain. The default and the only chain when no chain is configured. */
 export const PROTECTED_MINTER_CHAIN_ID = 8453;
 /** Base Sepolia rehearsal chain. Only reachable via an explicit, separately deployed manifest. */
@@ -107,6 +108,35 @@ export const PROTECTED_MINTER_ALLOWED_CHAIN_IDS: readonly ProtectedMinterChainId
   PROTECTED_MINTER_CHAIN_ID,
   PROTECTED_MINTER_REHEARSAL_CHAIN_ID,
 ]);
+
+/**
+ * STRATA-1737: the Safe that holds DEFAULT_ADMIN_ROLE on every deal token,
+ * fixed in code per chain. Not env-configurable: changing a Safe is a Steward
+ * release (SF-1 boundary). The Record type over ProtectedMinterChainId makes
+ * tsc reject an allowed chain without an entry; the runtime lookup still
+ * fails closed (see protectedMinterSafeAdminFor).
+ */
+export const PROTECTED_MINTER_SAFE_ADMIN_BY_CHAIN: Readonly<
+  Record<ProtectedMinterChainId, string>
+> = Object.freeze({
+  [PROTECTED_MINTER_CHAIN_ID]: "0x3Ea77cDf3eC33603bF4135bb1a36712B5e21d721",
+  [PROTECTED_MINTER_REHEARSAL_CHAIN_ID]: "0xa68805aC2B778a1037337f059Bd0246137B16Da5",
+});
+
+/**
+ * The fixed Safe for `chainId`, or null when the chain has no pinned Safe.
+ * Never falls back to another chain's Safe. `table` exists only so tests can
+ * prove the fail-closed path for an allowed chain with no entry; production
+ * code always uses the frozen default.
+ */
+export function protectedMinterSafeAdminFor(
+  chainId: unknown,
+  table: Readonly<Partial<Record<number, string>>> = PROTECTED_MINTER_SAFE_ADMIN_BY_CHAIN,
+): string | null {
+  if (typeof chainId !== "number" || !Object.hasOwn(table, chainId)) return null;
+  const safe = table[chainId];
+  return typeof safe === "string" && ADDRESS_RE.test(safe) ? safe : null;
+}
 
 export function isProtectedMinterChainId(v: unknown): v is ProtectedMinterChainId {
   return (
@@ -183,7 +213,11 @@ export function validateManifest(m: ProtectedMinterManifest): void {
     throw new Error(
       `protected minter: chainId must be exactly one of ${PROTECTED_MINTER_ALLOWED_CHAIN_IDS.join("|")}`,
     );
-  if (lower(m.safeAdmin) !== lower(PROTECTED_MINTER_SAFE_ADMIN))
+  // STRATA-1737: the Safe pinned for THIS manifest's chain; no entry => refuse.
+  const fixedSafe = protectedMinterSafeAdminFor(m.chainId);
+  if (fixedSafe === null)
+    throw new Error(`protected minter: no fixed Safe for chainId ${m.chainId}`);
+  if (lower(m.safeAdmin) !== lower(fixedSafe))
     throw new Error("protected minter: safeAdmin is not the fixed Safe");
   if (lower(m.safeAdmin) === lower(m.signerAddress))
     throw new Error("protected minter: safeAdmin must differ from signer");
@@ -278,12 +312,14 @@ export function manifestFromEnv(
     const [address, provenance] = entry.split("@");
     return { address: address ?? "", provenance: provenance ?? "" };
   });
+  const chainId = parseChainIdEnv(env.STEWARD_PROTECTED_MINTER_CHAIN_ID);
   const manifest: ProtectedMinterManifest = {
     tenantId: env.STEWARD_PROTECTED_MINTER_TENANT ?? "",
     agentId: env.STEWARD_PROTECTED_MINTER_AGENT ?? "",
     signerAddress: env.STEWARD_PROTECTED_MINTER_ADDRESS ?? "",
-    chainId: parseChainIdEnv(env.STEWARD_PROTECTED_MINTER_CHAIN_ID),
-    safeAdmin: PROTECTED_MINTER_SAFE_ADMIN,
+    chainId,
+    // Unknown chain cannot reach here (parseChainIdEnv throws); "" would fail validateManifest.
+    safeAdmin: protectedMinterSafeAdminFor(chainId) ?? "",
     factories: parseList(env.STEWARD_PROTECTED_MINTER_FACTORIES),
     verifiedTokens: tokens,
     // Unset/empty => [] => no approver (fail-closed). Malformed => throws.
